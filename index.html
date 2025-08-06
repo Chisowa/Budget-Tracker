@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Tracker</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-image: url('https://images.unsplash.com/photo-1600880292203-757bb62b4baf?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+        
+        .blur-backdrop {
+            backdrop-filter: blur(8px);
+            background-color: rgba(255, 255, 255, 0.85);
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse {
+            animation: pulse 0.5s ease;
+        }
+        
+        /* Custom scrollbar */
+        .transaction-list {
+            scrollbar-width: thin;
+            scrollbar-color: #4a6fa5 #f1f1f1;
+        }
+        
+        .transaction-list::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .transaction-list::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        
+        .transaction-list::-webkit-scrollbar-thumb {
+            background-color: #4a6fa5;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-3xl mx-auto blur-backdrop rounded-xl shadow-2xl overflow-hidden">
+        <div class="p-6 md:p-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-center text-blue-800 mb-8">Budget Tracker</h1>
+            
+            <div class="mb-6">
+                <label for="currency" class="block text-sm font-medium text-gray-700 mb-1">Currency:</label>
+                <select id="currency" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <option value="$">Dollar ($)</option>
+                    <option value="€">Euro (€)</option>
+                    <option value="£">Pound (£)</option>
+                    <option value="¥">Yen (¥)</option>
+                    <option value="₹">Rupee (₹)</option>
+                    <option value="₽">Ruble (₽)</option>
+                    <option value="₩">Won (₩)</option>
+                    <option value="K">Kwacha (K)</option>
+                    <option value="R">Rand (R)</option>
+                    <option value="C$">Canadian Dollar (C$)</option>
+                    <option value="A$">Australian Dollar (A$)</option>
+                </select>
+            </div>
+            
+            <div class="text-center mb-8">
+                <h3 class="text-lg text-gray-600">Your Balance</h3>
+                <h2 id="balance" class="text-4xl md:text-5xl font-bold mt-2">$0.00</h2>
+            </div>
+            
+            <div class="flex flex-wrap justify-between gap-4 mb-8">
+                <div class="flex-1 bg-gray-50 p-4 rounded-lg shadow-sm">
+                    <h4 class="text-gray-600 text-center">Income</h4>
+                    <p id="income-total" class="text-green-600 font-bold text-center text-xl">$0.00</p>
+                </div>
+                <div class="flex-1 bg-gray-50 p-4 rounded-lg shadow-sm">
+                    <h4 class="text-gray-600 text-center">Expense</h4>
+                    <p id="expense-total" class="text-red-600 font-bold text-center text-xl">$0.00</p>
+                </div>
+            </div>
+            
+            <form id="transaction-form" class="mb-8">
+                <div class="mb-4">
+                    <label for="description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <input type="text" id="description" placeholder="Enter description..." 
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <div id="description-error" class="text-red-600 text-sm mt-1 hidden">Description is required</div>
+                </div>
+                
+                <div class="mb-4">
+                    <label for="amount" class="block text-sm font-medium text-gray-700 mb-1">Amount</label>
+                    <input type="number" id="amount" placeholder="Enter amount..." 
+                           class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    <div id="amount-error" class="text-red-600 text-sm mt-1 hidden">Valid amount is required</div>
+                </div>
+                
+                <div class="mb-6">
+                    <label for="type" class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                    <select id="type" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="income">Income</option>
+                        <option value="expense">Expense</option>
+                    </select>
+                </div>
+                
+                <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                    Add Transaction
+                </button>
+            </form>
+            
+            <div>
+                <h3 class="text-xl font-semibold mb-4 pb-2 border-b border-gray-200">Transactions</h3>
+                <ul id="transaction-list" class="transaction-list max-h-96 overflow-y-auto pr-2 space-y-3"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM Elements
+            const transactionForm = document.getElementById('transaction-form');
+            const descriptionInput = document.getElementById('description');
+            const amountInput = document.getElementById('amount');
+            const typeSelect = document.getElementById('type');
+            const currencySelect = document.getElementById('currency');
+            const transactionList = document.getElementById('transaction-list');
+            const balanceElement = document.getElementById('balance');
+            const incomeTotalElement = document.getElementById('income-total');
+            const expenseTotalElement = document.getElementById('expense-total');
+            const descriptionError = document.getElementById('description-error');
+            const amountError = document.getElementById('amount-error');
+
+            // Initialize transactions array from localStorage
+            let transactions = JSON.parse(localStorage.getItem('transactions')) || [];
+            let currencySymbol = localStorage.getItem('currency') || '$';
+
+            // Set initial currency
+            currencySelect.value = currencySymbol;
+
+            // Initialize the app
+            init();
+
+            // Currency change handler
+            currencySelect.addEventListener('change', function() {
+                currencySymbol = this.value;
+                localStorage.setItem('currency', currencySymbol);
+                updateValues();
+                updateTransactionDisplay();
+            });
+
+            // Form submission
+            transactionForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                // Reset errors
+                descriptionError.classList.add('hidden');
+                amountError.classList.add('hidden');
+                
+                // Validate inputs
+                let isValid = true;
+                
+                if (descriptionInput.value.trim() === '') {
+                    descriptionError.classList.remove('hidden');
+                    isValid = false;
+                }
+                
+                if (amountInput.value.trim() === '' || parseFloat(amountInput.value) <= 0) {
+                    amountError.classList.remove('hidden');
+                    isValid = false;
+                }
+                
+                if (!isValid) return;
+                
+                // Create transaction object
+                const transaction = {
+                    id: generateID(),
+                    description: descriptionInput.value.trim(),
+                    amount: parseFloat(amountInput.value),
+                    type: typeSelect.value,
+                    date: new Date().toLocaleDateString('en-US', { 
+                        year: 'numeric', 
+                        month: 'short', 
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    })
+                };
+                
+                // Add transaction to array
+                transactions.push(transaction);
+                
+                // Update UI
+                addTransactionToDOM(transaction);
+                updateValues();
+                updateLocalStorage();
+                
+                // Reset form
+                transactionForm.reset();
+                descriptionInput.focus();
+            });
+
+            // Generate random ID
+            function generateID() {
+                return Math.floor(Math.random() * 1000000000);
+            }
+
+            // Add transaction to DOM
+            function addTransactionToDOM(transaction) {
+                // Create list item
+                const li = document.createElement('li');
+                li.className = `flex justify-between items-center p-4 rounded-lg ${transaction.type === 'income' ? 'bg-green-50 border-l-4 border-green-500' : 'bg-red-50 border-l-4 border-red-500'}`;
+                li.setAttribute('data-id', transaction.id);
+                
+                // Create transaction text
+                const textDiv = document.createElement('div');
+                textDiv.className = 'flex-1';
+                
+                const descriptionSpan = document.createElement('span');
+                descriptionSpan.className = 'block font-medium';
+                descriptionSpan.textContent = transaction.description;
+                
+                const dateSpan = document.createElement('span');
+                dateSpan.className = 'text-sm text-gray-500';
+                dateSpan.textContent = transaction.date;
+                
+                textDiv.appendChild(descriptionSpan);
+                textDiv.appendChild(dateSpan);
+                
+                // Create amount and delete button
+                const amountSpan = document.createElement('span');
+                amountSpan.className = `font-bold ${transaction.type === 'income' ? 'text-green-600' : 'text-red-600'}`;
+                amountSpan.textContent = `${transaction.type === 'expense' ? '-' : '+'}${currencySymbol}${transaction.amount.toFixed(2)}`;
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'ml-4 bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-2 rounded text-sm transition duration-200';
+                deleteBtn.textContent = 'Delete';
+                deleteBtn.addEventListener('click', function() {
+                    removeTransaction(transaction.id);
+                });
+                
+                // Append everything to list item
+                li.appendChild(textDiv);
+                li.appendChild(amountSpan);
+                li.appendChild(deleteBtn);
+                
+                // Add to DOM
+                transactionList.appendChild(li);
+            }
+
+            // Update transaction display with current currency
+            function updateTransactionDisplay() {
+                transactionList.innerHTML = '';
+                transactions.forEach(addTransactionToDOM);
+            }
+
+            // Update balance, income, and expense totals
+            function updateValues() {
+                // Calculate totals
+                const amounts = transactions.map(transaction => 
+                    transaction.type === 'income' ? transaction.amount : -transaction.amount
+                );
+                
+                const total = amounts.reduce((acc, item) => acc + item, 0).toFixed(2);
+                
+                const income = transactions
+                    .filter(transaction => transaction.type === 'income')
+                    .reduce((acc, transaction) => acc + transaction.amount, 0)
+                    .toFixed(2);
+                
+                const expense = transactions
+                    .filter(transaction => transaction.type === 'expense')
+                    .reduce((acc, transaction) => acc + transaction.amount, 0)
+                    .toFixed(2);
+                
+                // Update DOM with current currency
+                balanceElement.textContent = `${currencySymbol}${total}`;
+                incomeTotalElement.textContent = `${currencySymbol}${income}`;
+                expenseTotalElement.textContent = `${currencySymbol}${expense}`;
+                
+                // Add pulse animation to balance
+                balanceElement.classList.add('pulse');
+                setTimeout(() => {
+                    balanceElement.classList.remove('pulse');
+                }, 500);
+            }
+
+            // Remove transaction by ID
+            function removeTransaction(id) {
+                transactions = transactions.filter(transaction => transaction.id !== id);
+                updateLocalStorage();
+                init();
+            }
+
+            // Initialize the app
+            function init() {
+                // Clear transaction list
+                transactionList.innerHTML = '';
+                
+                // Add all transactions to DOM
+                transactions.forEach(addTransactionToDOM);
+                
+                // Update totals
+                updateValues();
+            }
+
+            // Update localStorage
+            function updateLocalStorage() {
+                localStorage.setItem('transactions', JSON.stringify(transactions));
+                localStorage.setItem('currency', currencySymbol);
+            }
+        });
+    </script>
+</body>
+</html>
